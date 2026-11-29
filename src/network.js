@@ -1,13 +1,28 @@
+import { mountMapCamera } from './map-camera.js';
+
 const nodes = [
-  { name: 'Синра', x: 50, y: 50, state: 'online', description: 'Центральный узел орбитальной сети.' },
-  { name: 'Такамадзё', x: 50, y: 15, state: 'online', description: 'Координация наблюдений в северном секторе.' },
-  { name: 'Аматэру', x: 79, y: 31, state: 'online', description: 'Основной ретранслятор открытых каналов.' },
-  { name: 'Кагами', x: 78, y: 70, state: 'standby', description: 'Резервный ретранслятор, готовый к активации.' },
-  { name: 'Фудзин', x: 50, y: 85, state: 'online', description: 'Станция дальней орбитальной навигации.' },
-  { name: 'Цукиё', x: 22, y: 70, state: 'offline', description: 'Последний сеанс связи с узлом завершён.' },
-  { name: 'Минамо', x: 21, y: 31, state: 'online', description: 'Узел сбора телеметрии в западном секторе.' },
+  { id: 'shinra', name: 'Синра', x: 50, y: 50, state: 'online', description: 'Центральный узел орбитальной сети.' },
+  { id: 'takamadjo', name: 'Такамадзё', x: 50, y: 15, state: 'online', description: 'Координация наблюдений в северном секторе.' },
+  { id: 'amateru', name: 'Аматэру', x: 79, y: 31, state: 'online', description: 'Основной ретранслятор открытых каналов.' },
+  { id: 'kagami', name: 'Кагами', x: 78, y: 70, state: 'standby', description: 'Резервный ретранслятор, готовый к активации.' },
+  { id: 'fujin', name: 'Фудзин', x: 50, y: 85, state: 'online', description: 'Станция дальней орбитальной навигации.' },
+  { id: 'tsukiyo', name: 'Цукиё', x: 22, y: 70, state: 'offline', description: 'Последний сеанс связи с узлом завершён.' },
+  { id: 'minamo', name: 'Минамо', x: 21, y: 31, state: 'online', description: 'Узел сбора телеметрии в западном секторе.' },
 ];
 
+const [hub, ...satellites] = nodes;
+const nodesById = new Map(nodes.map((node) => [node.id, node]));
+const links = [
+  ...satellites.map((node) => [hub, node]),
+  ...[
+    ['takamadjo', 'amateru'],
+    ['amateru', 'kagami'],
+    ['kagami', 'fujin'],
+    ['fujin', 'tsukiyo'],
+    ['tsukiyo', 'minamo'],
+    ['minamo', 'takamadjo'],
+  ].map(([first, second]) => [nodesById.get(first), nodesById.get(second)]),
+];
 const states = { online: 'На связи', standby: 'Ожидание', offline: 'Нет связи' };
 
 export function mountNetwork() {
@@ -19,11 +34,12 @@ export function mountNetwork() {
   const selectedState = document.querySelector('#selected-state');
   const selectedName = document.querySelector('#selected-name');
   const selectedDescription = document.querySelector('#selected-description');
+  const selectedLinks = document.querySelector('#selected-links');
   document.querySelector('#node-count').textContent = nodes.length;
 
-  let selectedNode = nodes[0];
+  let selectedNode = hub;
   function draw() {
-    const { width, height } = plot.getBoundingClientRect();
+    const { clientWidth: width, clientHeight: height } = plot;
     if (!width || !height) return;
     const ratio = window.devicePixelRatio || 1;
     canvas.width = Math.round(width * ratio);
@@ -58,33 +74,47 @@ export function mountNetwork() {
       context.stroke();
     }
 
-    context.setLineDash([]);
-    for (const node of nodes.slice(1)) {
+    function drawLink([first, second], emphasized) {
       context.beginPath();
-      context.lineWidth = node === selectedNode ? 1.5 : 1;
-      context.strokeStyle = node === selectedNode ? '#61c8aa' : '#244744';
-      context.moveTo(centerX, centerY);
-      context.lineTo(width * node.x / 100, height * node.y / 100);
+      context.lineWidth = emphasized ? 1.7 : 1;
+      context.strokeStyle = emphasized ? '#71d8b9' : '#294948';
+      context.setLineDash(emphasized || first === hub ? [] : [3, 5]);
+      context.moveTo(width * first.x / 100, height * first.y / 100);
+      context.lineTo(width * second.x / 100, height * second.y / 100);
       context.stroke();
     }
+
+    const activeLinks = [];
+    for (const link of links) {
+      if (link.includes(selectedNode)) activeLinks.push(link);
+      else drawLink(link, false);
+    }
+    for (const link of activeLinks) drawLink(link, true);
   }
 
   function select(node) {
     selectedNode = node;
-    for (const pair of buttons) {
-      for (const button of pair.elements) button.setAttribute('aria-pressed', String(pair.node === node));
+    const neighbors = new Set(links.filter((link) => link.includes(node)).map(([first, second]) =>
+      first === node ? second : first,
+    ));
+    for (const { node: entry, marker, row } of buttons) {
+      const selected = String(entry === node);
+      marker.setAttribute('aria-pressed', selected);
+      marker.toggleAttribute('data-connected', neighbors.has(entry));
+      row.setAttribute('aria-pressed', selected);
     }
     selectedState.dataset.state = node.state;
     selectedState.textContent = states[node.state];
     selectedName.textContent = node.name;
     selectedDescription.textContent = node.description;
+    selectedLinks.textContent = [...neighbors].map((neighbor) => neighbor.name).join(', ');
     draw();
   }
 
-  const buttons = nodes.map((node, index) => {
+  const buttons = nodes.map((node) => {
     const marker = document.createElement('button');
     marker.type = 'button';
-    marker.className = index === 0 ? 'orbit-node orbit-center' : 'orbit-node';
+    marker.className = node === hub ? 'orbit-node orbit-center' : 'orbit-node';
     marker.dataset.state = node.state;
     marker.style.left = `${node.x}%`;
     marker.style.top = `${node.y}%`;
@@ -114,9 +144,10 @@ export function mountNetwork() {
 
     marker.addEventListener('click', () => select(node));
     row.addEventListener('click', () => select(node));
-    return { node, elements: [marker, row] };
+    return { node, marker, row };
   });
 
   select(selectedNode);
   new ResizeObserver(draw).observe(plot);
+  return mountMapCamera(plot);
 }
