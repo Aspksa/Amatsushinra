@@ -1,55 +1,71 @@
 import { mountMapCamera } from './map-camera.js';
+import { inHexagon, networkLayout } from './network-layout.js';
 
-const nodes = [
-  { id: 'shinra', name: 'Синра', x: 50, y: 50, state: 'online', description: 'Центральный узел орбитальной сети.' },
-  { id: 'takamadjo', name: 'Такамадзё', x: 50, y: 15, state: 'online', description: 'Координация наблюдений в северном секторе.' },
-  { id: 'amateru', name: 'Аматэру', x: 79, y: 31, state: 'online', description: 'Основной ретранслятор открытых каналов.' },
-  { id: 'kagami', name: 'Кагами', x: 78, y: 70, state: 'standby', description: 'Резервный ретранслятор, готовый к активации.' },
-  { id: 'fujin', name: 'Фудзин', x: 50, y: 85, state: 'online', description: 'Станция дальней орбитальной навигации.' },
-  { id: 'tsukiyo', name: 'Цукиё', x: 22, y: 70, state: 'offline', description: 'Последний сеанс связи с узлом завершён.' },
-  { id: 'minamo', name: 'Минамо', x: 21, y: 31, state: 'online', description: 'Узел сбора телеметрии в западном секторе.' },
-];
-
-const [hub, ...satellites] = nodes;
-const nodesById = new Map(nodes.map((node) => [node.id, node]));
-const links = [
-  ...satellites.map((node) => [hub, node]),
-  ...[
-    ['takamadjo', 'amateru'],
-    ['amateru', 'kagami'],
-    ['kagami', 'fujin'],
-    ['fujin', 'tsukiyo'],
-    ['tsukiyo', 'minamo'],
-    ['minamo', 'takamadjo'],
-  ].map(([first, second]) => [nodesById.get(first), nodesById.get(second)]),
-];
 const states = { online: 'На связи', standby: 'Ожидание', offline: 'Нет связи' };
+const sectorColors = {
+  online: ['#2c6761', '#14292c'],
+  standby: ['#82684c', '#242522'],
+  offline: ['#79575d', '#242126'],
+};
 
-export function mountNetwork() {
+export function mountNetwork({ hubId, nodes, links: nodeLinks, items }) {
+  const byId = new Map(nodes.map((node) => [node.id, node]));
+  const hub = byId.get(hubId);
+  const links = nodeLinks.map(([a, b]) => [byId.get(a), byId.get(b)]);
+  const neighbors = new Map(nodes.map((node) => [node, new Set()]));
+  for (const [a, b] of links) {
+    neighbors.get(a).add(b);
+    neighbors.get(b).add(a);
+  }
+
   const plot = document.querySelector('#network-plot');
   const canvas = document.querySelector('#orbit-canvas');
   const context = canvas.getContext('2d');
+  const world = document.querySelector('#orbit-world');
   const map = document.querySelector('#orbit-nodes');
+  const mapItems = document.querySelector('#sector-items');
   const list = document.querySelector('#node-list');
   const selectedState = document.querySelector('#selected-state');
+  const selectedPanel = document.querySelector('#selected-node');
   const selectedName = document.querySelector('#selected-name');
   const selectedDescription = document.querySelector('#selected-description');
   const selectedLinks = document.querySelector('#selected-links');
+  const selectedItems = document.querySelector('#network-items');
+  const tooltip = document.querySelector('#node-tooltip');
+  const tooltipName = document.querySelector('#tooltip-name');
+  const tooltipDescription = document.querySelector('#tooltip-description');
+  const tooltipAction = document.querySelector('#tooltip-action');
+  const layoutPanel = document.querySelector('#layout-panel');
+  const layoutButtons = layoutPanel.querySelectorAll('[data-layout]');
+  const commandRail = document.querySelector('#command-rail');
+  const detailRail = document.querySelector('#detail-rail');
+  const nodesPanel = document.querySelector('#nodes-panel');
+  const filterPanel = document.querySelector('#map-filter');
+  const filterName = document.querySelector('#filter-name');
+  const clearFilter = document.querySelector('#clear-filter');
+  const mapDescription = document.querySelector('#map-description');
+  const mapPanel = plot.closest('.map-panel');
+  const narrowScreen = matchMedia('(max-width: 605px)');
+  const canHover = matchMedia('(hover: hover)');
   document.querySelector('#node-count').textContent = nodes.length;
 
+  const camera = mountMapCamera(plot);
   let selectedNode = hub;
+  let previewNode = null;
+  let filterNode = null;
+  let layoutMode = 'rings';
+  let activeLayout = 'rings';
+  let interactive = false;
+  let geometry;
+
   function draw() {
     const { clientWidth: width, clientHeight: height } = plot;
     if (!width || !height) return;
     const ratio = window.devicePixelRatio || 1;
+    const { points, radius } = geometry;
     canvas.width = Math.round(width * ratio);
     canvas.height = Math.round(height * ratio);
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
-
-    const centerX = width / 2;
-    const centerY = height / 2;
-    const scaleX = width * 0.34;
-    const scaleY = height * 0.4;
 
     for (let i = 0; i < 145; i++) {
       const x = ((i * 73 % 151) / 151) * width;
@@ -58,66 +74,168 @@ export function mountNetwork() {
       context.fillRect(x, y, i % 7 ? 1 : 2, 1);
     }
 
-    context.strokeStyle = '#193739';
-    context.beginPath();
-    context.moveTo(centerX, 0);
-    context.lineTo(centerX, height);
-    context.moveTo(0, centerY);
-    context.lineTo(width, centerY);
-    context.stroke();
-
-    for (const radius of [0.32, 0.56, 0.87, 1, 1.13]) {
-      context.beginPath();
-      context.setLineDash(radius === 0.87 ? [] : [2, 5]);
-      context.strokeStyle = radius === 0.87 ? '#2d5251' : '#254345';
-      context.ellipse(centerX, centerY, scaleX * radius, scaleY * radius, 0, 0, Math.PI * 2);
-      context.stroke();
+    if (activeLayout === 'rings') {
+      drawRings(context, width, height);
+    } else {
+      for (const [node, center] of points) drawSector(context, center, radius, activeLayout, node.state, isFiltered(node));
     }
 
+    const emphasizedNode = previewNode ?? selectedNode;
+    const highlighted = [];
+    for (const link of links) {
+      if (link.includes(emphasizedNode)) highlighted.push(link);
+      else if (!filterNode) drawLink(link, false);
+    }
+    for (const link of highlighted) drawLink(link, true);
+
     function drawLink([first, second], emphasized) {
+      if (isFiltered(first) || isFiltered(second)) return;
       context.beginPath();
       context.lineWidth = emphasized ? 1.7 : 1;
       context.strokeStyle = emphasized ? '#71d8b9' : '#294948';
       context.setLineDash(emphasized || first === hub ? [] : [3, 5]);
-      context.moveTo(width * first.x / 100, height * first.y / 100);
-      context.lineTo(width * second.x / 100, height * second.y / 100);
+      context.moveTo(points.get(first).x, points.get(first).y);
+      context.lineTo(points.get(second).x, points.get(second).y);
       context.stroke();
     }
+  }
 
-    const activeLinks = [];
-    for (const link of links) {
-      if (link.includes(selectedNode)) activeLinks.push(link);
-      else drawLink(link, false);
+  function isFiltered(node) {
+    return filterNode && node !== filterNode && !neighbors.get(filterNode).has(node);
+  }
+
+  function arrange() {
+    if (!plot.clientWidth || !plot.clientHeight) return;
+    geometry = networkLayout(nodes, hub, activeLayout, plot.clientWidth, plot.clientHeight);
+    for (const [node, { marker, mapPoints }] of entries) {
+      const center = geometry.points.get(node);
+      marker.style.left = `${center.x}px`;
+      marker.style.top = `${center.y}px`;
+      for (const [index, point] of mapPoints.entries()) {
+        const angle = (index + 0.2) * 2 * Math.PI / mapPoints.length;
+        const x = Math.cos(angle) * geometry.radius * 0.65;
+        const y = Math.sin(angle) * geometry.radius * 0.65;
+        point.style.left = `${center.x + x}px`;
+        point.style.top = `${center.y + y}px`;
+        point.toggleAttribute('data-label-left', x > 0);
+      }
     }
-    for (const link of activeLinks) drawLink(link, true);
+    draw();
+    positionTooltip();
+  }
+
+  function positionTooltip() {
+    if (!previewNode) return;
+    const panel = plot.getBoundingClientRect();
+    const marker = entries.get(previewNode).marker.getBoundingClientRect();
+    const tip = tooltip.getBoundingClientRect();
+    const x = marker.right - panel.left + 12;
+    const left = x + tip.width > panel.width - 8 ? marker.left - panel.left - tip.width - 12 : x;
+    const top = marker.top - panel.top - 6;
+    tooltip.style.left = `${Math.max(8, Math.min(left, panel.width - tip.width - 8))}px`;
+    tooltip.style.top = `${Math.max(8, Math.min(top, panel.height - tip.height - 8))}px`;
+  }
+
+  function renderHighlights() {
+    const connected = neighbors.get(previewNode ?? selectedNode);
+    for (const [node, { marker, mapPoints }] of entries) {
+      marker.toggleAttribute('data-connected', connected.has(node) && !isFiltered(node));
+      marker.toggleAttribute('data-preview', node === previewNode);
+      marker.toggleAttribute('data-filtered-out', Boolean(isFiltered(node)));
+      for (const point of mapPoints) {
+        point.hidden = Boolean(isFiltered(node));
+        point.toggleAttribute('data-label', !filterNode || node === filterNode);
+      }
+    }
+    if (geometry && plot.clientWidth) draw();
+  }
+
+  function preview(node) {
+    if (node && isFiltered(node)) node = null;
+    if (node === previewNode) return;
+    if (previewNode) entries.get(previewNode).marker.removeAttribute('aria-describedby');
+    previewNode = node;
+    tooltip.hidden = !node;
+    if (node) {
+      tooltipName.textContent = node.name;
+      tooltipDescription.textContent = node.description;
+      tooltipAction.textContent = interactive
+        ? node === filterNode ? 'Нажмите, чтобы снять фильтр' : 'Нажмите, чтобы отфильтровать связи'
+        : node === hub ? 'Нажмите, чтобы открыть Segundo Cérebro' : states[node.state];
+      entries.get(node).marker.setAttribute('aria-describedby', tooltip.id);
+      positionTooltip();
+    }
+    renderHighlights();
+  }
+
+  function renderItems() {
+    const relevantItems = interactive ? items.filter((item) => item.nodeId === selectedNode.id) : items;
+    selectedItems.replaceChildren(...relevantItems.map((item) => {
+      const row = document.createElement('li');
+      const name = document.createElement('strong');
+      const category = document.createElement('span');
+      name.textContent = item.name;
+      category.textContent = interactive ? item.kind : byId.get(item.nodeId).name;
+      row.append(name, category);
+      return row;
+    }));
   }
 
   function select(node) {
     selectedNode = node;
-    const neighbors = new Set(links.filter((link) => link.includes(node)).map(([first, second]) =>
-      first === node ? second : first,
-    ));
-    for (const { node: entry, marker, row } of buttons) {
+    for (const [entry, { marker, row }] of entries) {
       const selected = String(entry === node);
-      marker.setAttribute('aria-pressed', selected);
-      marker.toggleAttribute('data-connected', neighbors.has(entry));
+      if (entry === hub && !interactive) marker.removeAttribute('aria-pressed');
+      else marker.setAttribute('aria-pressed', selected);
       row.setAttribute('aria-pressed', selected);
     }
     selectedState.dataset.state = node.state;
     selectedState.textContent = states[node.state];
     selectedName.textContent = node.name;
     selectedDescription.textContent = node.description;
-    selectedLinks.textContent = [...neighbors].map((neighbor) => neighbor.name).join(', ');
-    draw();
+    selectedLinks.textContent = [...neighbors.get(node)].map((neighbor) => neighbor.name).join(', ') || 'Связей нет';
+    filterPanel.hidden = !filterNode;
+    filterName.textContent = filterNode?.name ?? '';
+    renderItems();
+    renderHighlights();
   }
 
-  const buttons = nodes.map((node) => {
+  function activate(node) {
+    if (!interactive && node === hub) {
+      location.hash = 'map';
+      return;
+    }
+
+    preview(null);
+    if (interactive) filterNode = filterNode === node ? null : node;
+    select(node);
+    if (filterNode && activeLayout === 'hex') {
+      const point = geometry.points.get(node);
+      camera.focusAt(point.x, point.y);
+    }
+  }
+
+  function tileAt(event) {
+    if (activeLayout !== 'hex' || !geometry) return null;
+    const rect = world.getBoundingClientRect();
+    const x = (event.clientX - rect.left) * plot.clientWidth / rect.width;
+    const y = (event.clientY - rect.top) * plot.clientHeight / rect.height;
+    for (const [node, point] of geometry.points) {
+      if (inHexagon(x - point.x, y - point.y, geometry.radius)) return node;
+    }
+    return null;
+  }
+
+  function markerNode(target) {
+    return byId.get(target.closest('.orbit-node')?.dataset.nodeId);
+  }
+
+  const entries = new Map(nodes.map((node) => {
     const marker = document.createElement('button');
     marker.type = 'button';
     marker.className = node === hub ? 'orbit-node orbit-center' : 'orbit-node';
+    marker.dataset.nodeId = node.id;
     marker.dataset.state = node.state;
-    marker.style.left = `${node.x}%`;
-    marker.style.top = `${node.y}%`;
     marker.setAttribute('aria-label', node.name);
     const target = document.createElement('span');
     target.className = 'orbit-target';
@@ -139,15 +257,153 @@ export function mountNetwork() {
     const state = document.createElement('span');
     state.className = 'row-state';
     state.textContent = states[node.state];
-    row.append(dot, name, state);
+    const description = document.createElement('span');
+    description.className = 'row-description';
+    description.textContent = node.description;
+    row.setAttribute('aria-label', `${node.name} ${state.textContent}`);
+    row.append(dot, name, state, description);
     list.append(row);
 
-    marker.addEventListener('click', () => select(node));
-    row.addEventListener('click', () => select(node));
-    return { node, marker, row };
+    const mapPoints = items.filter((item) => item.nodeId === node.id).map((item) => {
+      const point = document.createElement('span');
+      point.className = 'sector-item';
+      point.dataset.state = node.state;
+      const label = document.createElement('span');
+      label.textContent = item.name;
+      point.append(label);
+      mapItems.append(point);
+      return point;
+    });
+
+    marker.addEventListener('click', () => activate(node));
+    row.addEventListener('click', () => {
+      preview(null);
+      filterNode = null;
+      select(node);
+    });
+    return [node, { marker, row, mapPoints }];
+  }));
+
+  function setLayout(mode) {
+    preview(null);
+    activeLayout = mode;
+    plot.dataset.layout = mode;
+    for (const button of layoutButtons) button.setAttribute('aria-pressed', String(button.dataset.layout === mode));
+    arrange();
+  }
+
+  for (const button of layoutButtons) {
+    button.addEventListener('click', () => {
+      if (layoutMode === button.dataset.layout) return;
+      layoutMode = button.dataset.layout;
+      camera.reset();
+      setLayout(layoutMode);
+    });
+  }
+
+  plot.addEventListener('pointermove', (event) => {
+    if (event.pointerType === 'mouse') {
+      preview(event.buttons ? null : markerNode(event.target) ?? tileAt(event));
+      positionTooltip();
+    }
+  });
+  plot.addEventListener('pointerleave', () => preview(null));
+  plot.addEventListener('wheel', () => preview(null), { passive: true });
+  plot.addEventListener('focusin', (event) => {
+    if (event.target.matches('.orbit-node:focus-visible')) preview(markerNode(event.target));
+  });
+  plot.addEventListener('focusout', () => preview(null));
+  plot.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') preview(null);
+  });
+  plot.addEventListener('click', (event) => {
+    if (event.target.closest('.orbit-node')) return;
+    const node = tileAt(event);
+    if (node) activate(node);
   });
 
-  select(selectedNode);
-  new ResizeObserver(draw).observe(plot);
-  return mountMapCamera(plot);
+  clearFilter.addEventListener('click', () => {
+    filterNode = null;
+    preview(null);
+    select(selectedNode);
+    camera.reset();
+    layoutPanel.querySelector('[aria-pressed="true"]').focus();
+  });
+
+  new ResizeObserver(arrange).observe(plot);
+
+  function placeLayoutPanel() {
+    if (interactive && narrowScreen.matches) mapPanel.before(layoutPanel);
+    else if (layoutPanel.parentElement !== detailRail) detailRail.prepend(layoutPanel);
+  }
+
+  function describeMap() {
+    if (!interactive) mapDescription.textContent = `Откройте подробную карту через узел «${hub.name}»`;
+    else mapDescription.textContent = canHover.matches
+      ? 'Наведите на узел для подсказки. Нажмите, чтобы отфильтровать связи.'
+      : 'Нажмите на узел, чтобы отфильтровать связи.';
+  }
+
+  narrowScreen.addEventListener('change', placeLayoutPanel);
+  canHover.addEventListener('change', describeMap);
+
+  return function setMapInteractive(enabled) {
+    interactive = enabled;
+    commandRail.hidden = enabled;
+    layoutPanel.hidden = !enabled;
+    detailRail.tabIndex = enabled ? -1 : 0;
+    if (enabled && nodesPanel.parentElement !== detailRail) selectedPanel.after(nodesPanel);
+    if (!enabled && nodesPanel.parentElement !== commandRail) commandRail.append(nodesPanel);
+    if (!enabled) filterNode = null;
+    placeLayoutPanel();
+    describeMap();
+    entries.get(hub).marker.setAttribute('aria-label', enabled ? hub.name : `${hub.name} — открыть Segundo Cérebro`);
+    camera.setEnabled(enabled);
+    setLayout(enabled ? layoutMode : 'rings');
+    select(selectedNode);
+  };
+}
+
+function drawRings(context, width, height) {
+  const x = width / 2;
+  const y = height / 2;
+  context.strokeStyle = '#193739';
+  context.beginPath();
+  context.moveTo(x, 0);
+  context.lineTo(x, height);
+  context.moveTo(0, y);
+  context.lineTo(width, y);
+  context.stroke();
+
+  for (const radius of [0.32, 0.56, 0.87, 1, 1.13]) {
+    context.beginPath();
+    context.setLineDash(radius === 0.87 ? [] : [2, 5]);
+    context.strokeStyle = radius === 0.87 ? '#2d5251' : '#254345';
+    context.ellipse(x, y, width * 0.34 * radius, height * 0.4 * radius, 0, 0, Math.PI * 2);
+    context.stroke();
+  }
+}
+
+function drawSector(context, { x, y }, radius, mode, state, faded) {
+  context.save();
+  context.globalAlpha = faded ? 0.18 : 1;
+  const [outline, surface] = sectorColors[state];
+  context.beginPath();
+  if (mode === 'circle') {
+    context.arc(x, y, radius, 0, Math.PI * 2);
+  } else {
+    for (let side = 0; side < 6; side++) {
+      const angle = (-0.5 + side / 3) * Math.PI;
+      const cornerX = x + Math.cos(angle) * radius;
+      const cornerY = y + Math.sin(angle) * radius;
+      if (!side) context.moveTo(cornerX, cornerY);
+      else context.lineTo(cornerX, cornerY);
+    }
+    context.closePath();
+  }
+  context.fillStyle = surface;
+  context.strokeStyle = outline;
+  context.fill();
+  context.stroke();
+  context.restore();
 }

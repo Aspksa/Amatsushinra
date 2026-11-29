@@ -33,11 +33,13 @@ export function mountMapCamera(plot) {
     if (!enabled) {
       world.style.removeProperty('transform');
       world.style.removeProperty('--marker-scale');
+      delete plot.dataset.closeup;
       return;
     }
 
     world.style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.scale})`;
     world.style.setProperty('--marker-scale', 1 / view.scale);
+    plot.toggleAttribute('data-closeup', view.scale >= 1.65);
     const percent = `${Math.round(view.scale * 100)}%`;
     if (resetButton.textContent !== percent) resetButton.textContent = percent;
     resetButton.setAttribute('aria-label', `Сбросить положение и масштаб (${percent})`);
@@ -45,12 +47,13 @@ export function mountMapCamera(plot) {
     zoomIn.setAttribute('aria-disabled', String(view.scale === maxScale));
   }
 
-  function update(x, y, scale = view.scale) {
+  function update(x, y, scale = view.scale, animate = false) {
     if (!plot.clientWidth || !plot.clientHeight) return;
     const panRange = (scale - 1) / 2 + 0.2;
     const limitX = plot.clientWidth * panRange;
     const limitY = plot.clientHeight * panRange;
     view = { x: clamp(x, -limitX, limitX), y: clamp(y, -limitY, limitY), scale };
+    world.classList.toggle('focusing', animate);
     render();
   }
 
@@ -155,7 +158,7 @@ export function mountMapCamera(plot) {
     if (enabled) update(view.x, view.y);
   }).observe(plot);
 
-  return function setMapInteractive(isEnabled) {
+  function setEnabled(isEnabled) {
     enabled = isEnabled;
     controls.hidden = !enabled;
     if (enabled) {
@@ -168,7 +171,16 @@ export function mountMapCamera(plot) {
       delete plot.dataset.panning;
       plot.removeAttribute('tabindex');
       plot.removeAttribute('aria-describedby');
+      world.classList.remove('focusing');
       render();
     }
+  }
+  return {
+    setEnabled,
+    reset: () => update(0, 0, 1),
+    focusAt(x, y) {
+      const scale = 2.2;
+      update((plot.clientWidth / 2 - x) * scale, (plot.clientHeight / 2 - y) * scale, scale, true);
+    },
   };
 }
