@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+    <meta name="theme-color" content="#081215" />
+    <title>Amatsushinra</title>
+  </head>
+  <body>
+    <div class="shell">
+      <aside class="sidebar">
+        <a class="brand" href="#overview" aria-label="Amatsushinra — обзор">
+          <span class="brand-mark" aria-hidden="true"><i></i></span>
+          <span>AMATSU<span class="brand-accent">SHINRA</span></span>
+        </a>
+        <nav class="section-nav" aria-label="Разделы">
+          <a href="#overview" data-section="overview"><span class="nav-icon icon-overview" aria-hidden="true"></span>Обзор</a>
+          <a href="#map" data-section="map"><span class="nav-icon icon-map" aria-hidden="true"></span>Карта</a>
+          <a href="#journal" data-section="journal"><span class="nav-icon icon-journal" aria-hidden="true"></span>Журнал</a>
+        </nav>
+        <div class="sidebar-status"><span class="status-dot"></span>Локальный режим</div>
+      </aside>
+
+      <main class="workspace">
+        <header class="workspace-header">
+          <span>Рабочее пространство</span>
+          <a class="header-link" href="#journal">Журнал связи <span aria-hidden="true">↗</span></a>
+        </header>
+        <div class="page">
+          <div class="page-heading">
+            <div>
+              <h1 id="page-title">Командный центр</h1>
+              <p id="page-description">Состояние узлов и каналы связи</p>
+            </div>
+            <button class="action-button" id="open-chat" type="button" aria-haspopup="dialog" aria-controls="chat" aria-expanded="false">Открыть чат</button>
+          </div>
+
+          <div class="dashboard" id="network-view">
+            <section class="panel map-panel" aria-labelledby="map-title">
+              <header class="panel-heading">
+                <div><h2 id="map-title">Орбитальная сеть</h2><p>Выберите узел, чтобы увидеть его состояние</p></div>
+                <span class="live-mark"><span class="status-dot"></span>Данные демо</span>
+              </header>
+              <div class="plot" id="network-plot" role="group" aria-label="Узлы орбитальной сети">
+                <canvas id="orbit-canvas" aria-hidden="true"></canvas>
+                <div id="orbit-nodes"></div>
+              </div>
+              <footer class="map-legend"><span><i class="status-dot"></i>На связи</span><span><i class="status-dot standby"></i>Ожидание</span><span><i class="status-dot offline"></i>Нет связи</span></footer>
+            </section>
+
+            <aside class="detail-rail" aria-label="Сведения об орбитальной сети">
+              <section class="panel nodes-panel" aria-labelledby="nodes-title">
+                <header class="panel-heading"><h2 id="nodes-title">Узлы</h2><span class="node-count" id="node-count"></span></header>
+                <div class="node-list" id="node-list"></div>
+              </section>
+              <section class="panel selection-panel" aria-labelledby="selected-name" aria-live="polite">
+                <span class="selection-orbit" aria-hidden="true">✦</span>
+                <div class="selection-state" id="selected-state"></div>
+                <h2 id="selected-name"></h2>
+                <p id="selected-description"></p>
+              </section>
+            </aside>
+          </div>
+
+          <section class="panel journal-panel" id="journal-view" aria-labelledby="page-title" hidden>
+            <div id="journal-messages"></div>
+          </section>
+        </div>
+      </main>
+    </div>
+
+    <div class="avatar-layer">
+      <button class="floating-avatar" id="floating-avatar" type="button" aria-label="Открыть чат с Императрицей" title="Чат с Императрицей. Аватар можно перемещать." aria-haspopup="dialog" aria-controls="chat" aria-expanded="false">
+        <img src="/characters/empress.webp" alt="" draggable="false" />
+        <span class="avatar-mark" aria-hidden="true"><span></span></span>
+      </button>
+    </div>
+
+    <dialog class="chat" id="chat" aria-labelledby="chat-title">
+      <header class="chat-heading">
+        <div><h2 id="chat-title">Императрица</h2><p>Локальный чат. Сообщения хранятся в браузере.</p></div>
+        <button class="close-chat" id="close-chat" type="button" aria-label="Закрыть чат" autofocus>×</button>
+      </header>
+      <div class="chat-messages" id="chat-messages" role="log" aria-label="Сообщения"></div>
+      <form class="chat-form" id="chat-form">
+        <label class="sr-only" for="message-input">Сообщение</label>
+        <input id="message-input" name="message" placeholder="Напишите сообщение" autocomplete="off" required maxlength="1000" />
+        <button class="action-button" type="submit">Сохранить</button>
+      </form>
+    </dialog>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
