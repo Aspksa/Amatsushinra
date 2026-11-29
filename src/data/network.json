@@ -1,0 +1,41 @@
+{
+  "hubId": "shinra",
+  "nodes": [
+    { "id": "shinra", "name": "Синра", "x": 50, "y": 50, "state": "online", "description": "Центральный узел орбитальной сети." },
+    { "id": "takamadjo", "name": "Такамадзё", "x": 50, "y": 15, "state": "online", "description": "Координация наблюдений в северном секторе." },
+    { "id": "amateru", "name": "Аматэру", "x": 79, "y": 31, "state": "online", "description": "Основной ретранслятор открытых каналов." },
+    { "id": "kagami", "name": "Кагами", "x": 78, "y": 70, "state": "standby", "description": "Резервный ретранслятор, готовый к активации." },
+    { "id": "fujin", "name": "Фудзин", "x": 50, "y": 85, "state": "online", "description": "Станция дальней орбитальной навигации." },
+    { "id": "tsukiyo", "name": "Цукиё", "x": 22, "y": 70, "state": "offline", "description": "Последний сеанс связи с узлом завершён." },
+    { "id": "minamo", "name": "Минамо", "x": 21, "y": 31, "state": "online", "description": "Узел сбора телеметрии в западном секторе." }
+  ],
+  "links": [
+    ["shinra", "takamadjo"], ["shinra", "amateru"], ["shinra", "kagami"],
+    ["shinra", "fujin"], ["shinra", "tsukiyo"], ["shinra", "minamo"],
+    ["takamadjo", "amateru"], ["amateru", "kagami"], ["kagami", "fujin"],
+    ["fujin", "tsukiyo"], ["tsukiyo", "minamo"], ["minamo", "takamadjo"]
+  ],
+  "items": [
+    { "nodeId": "shinra", "name": "Журнал связи", "kind": "Журнал" },
+    { "nodeId": "shinra", "name": "Реестр узлов", "kind": "Справочник" },
+    { "nodeId": "shinra", "name": "План смен", "kind": "Расписание" },
+    { "nodeId": "takamadjo", "name": "Сводка наблюдений", "kind": "Отчёт" },
+    { "nodeId": "takamadjo", "name": "Северный сектор", "kind": "Карта" },
+    { "nodeId": "takamadjo", "name": "Окна наблюдения", "kind": "Расписание" },
+    { "nodeId": "amateru", "name": "Открытые каналы", "kind": "Справочник" },
+    { "nodeId": "amateru", "name": "Контроль сигнала", "kind": "Телеметрия" },
+    { "nodeId": "amateru", "name": "Журнал сеансов", "kind": "Журнал" },
+    { "nodeId": "kagami", "name": "Резервные каналы", "kind": "Справочник" },
+    { "nodeId": "kagami", "name": "План активации", "kind": "Инструкция" },
+    { "nodeId": "kagami", "name": "Отчёт проверки", "kind": "Отчёт" },
+    { "nodeId": "fujin", "name": "Дальние маршруты", "kind": "Карта" },
+    { "nodeId": "fujin", "name": "Орбитальные расчёты", "kind": "Данные" },
+    { "nodeId": "fujin", "name": "План навигации", "kind": "Инструкция" },
+    { "nodeId": "tsukiyo", "name": "Архив сеансов", "kind": "Журнал" },
+    { "nodeId": "tsukiyo", "name": "Последний сигнал", "kind": "Телеметрия" },
+    { "nodeId": "tsukiyo", "name": "Окно восстановления", "kind": "Расписание" },
+    { "nodeId": "minamo", "name": "Западный сектор", "kind": "Карта" },
+    { "nodeId": "minamo", "name": "Датчики", "kind": "Справочник" },
+    { "nodeId": "minamo", "name": "Сводка телеметрии", "kind": "Отчёт" }
+  ]
+}

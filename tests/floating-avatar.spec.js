@@ -19,7 +19,7 @@ test('opens the same chat from all sections and saves a local message', async ({
   await expect(avatar).toBeFocused();
 
   await page.getByRole('link', { name: 'Карта', exact: true }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Карта сети');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Segundo Cérebro');
   await page.getByRole('group', { name: 'Узлы орбитальной сети' }).getByRole('button', { name: 'Кагами' }).click();
   await expect(page.getByRole('heading', { name: 'Кагами' })).toBeVisible();
   await avatar.focus();

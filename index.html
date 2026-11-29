@@ -24,7 +24,8 @@
       <main class="workspace">
         <header class="workspace-header">
           <span>Рабочее пространство</span>
-          <a class="header-link" href="#journal">Журнал связи <span aria-hidden="true">↗</span></a>
+          <a class="header-link" id="open-journal" href="#journal">Журнал связи <span aria-hidden="true">↗</span></a>
+          <a class="header-link" id="back-to-command" href="#overview" hidden><span aria-hidden="true">←</span> В командный центр</a>
         </header>
         <div class="page">
           <div class="page-heading">
@@ -35,10 +36,16 @@
             <button class="action-button" id="open-chat" type="button" aria-haspopup="dialog" aria-controls="chat" aria-expanded="false">Открыть чат</button>
           </div>
 
-          <div class="dashboard" id="network-view">
+          <div class="dashboard" id="network-view" aria-busy="true">
+            <aside class="command-rail" id="command-rail" aria-label="Состояние сети" tabindex="0">
+              <section class="panel nodes-panel" id="nodes-panel" aria-labelledby="nodes-title">
+                <header class="panel-heading"><h2 id="nodes-title">Узлы</h2><span class="node-count" id="node-count"></span></header>
+                <div class="node-list" id="node-list"></div>
+              </section>
+            </aside>
             <section class="panel map-panel" aria-labelledby="map-title">
               <header class="panel-heading">
-                <div><h2 id="map-title">Орбитальная сеть</h2><p>Выберите узел, чтобы увидеть его состояние</p></div>
+                <div><h2 id="map-title">Орбитальная сеть</h2><p id="map-description">Откройте подробную карту через Синру</p></div>
                 <div class="map-controls" role="group" aria-label="Масштаб карты" id="map-controls" hidden>
                   <button type="button" id="map-zoom-out" aria-label="Уменьшить масштаб">−</button>
                   <button type="button" id="map-reset" aria-label="Сбросить положение и масштаб" title="Сбросить положение и масштаб">100%</button>
@@ -48,27 +55,45 @@
               <div class="plot" id="network-plot" role="group" aria-label="Узлы орбитальной сети">
                 <div class="orbit-world" id="orbit-world">
                   <canvas id="orbit-canvas" aria-hidden="true"></canvas>
+                  <div id="sector-items" aria-hidden="true"></div>
                   <div id="orbit-nodes"></div>
+                </div>
+                <div class="node-tooltip" id="node-tooltip" role="tooltip" hidden>
+                  <strong id="tooltip-name"></strong>
+                  <span id="tooltip-description"></span>
+                  <span class="tooltip-action" id="tooltip-action"></span>
                 </div>
               </div>
               <footer class="map-footer">
                 <div class="map-legend"><span><i class="status-dot"></i>На связи</span><span><i class="status-dot standby"></i>Ожидание</span><span><i class="status-dot offline"></i>Нет связи</span></div>
-                <span class="live-mark"><span class="status-dot"></span>Данные демо</span>
+                <span class="live-mark" id="network-source"></span>
                 <span class="sr-only" id="map-help">Перетаскивайте карту или используйте стрелки. Для изменения масштаба используйте колесо мыши, жест двумя пальцами или клавиши плюс и минус. Home сбрасывает вид.</span>
               </footer>
             </section>
 
-            <aside class="detail-rail" aria-label="Сведения об орбитальной сети">
-              <section class="panel nodes-panel" aria-labelledby="nodes-title">
-                <header class="panel-heading"><h2 id="nodes-title">Узлы</h2><span class="node-count" id="node-count"></span></header>
-                <div class="node-list" id="node-list"></div>
+            <aside class="detail-rail" id="detail-rail" aria-label="Сведения об орбитальной сети" tabindex="0">
+              <section class="panel layout-panel" id="layout-panel" aria-labelledby="layout-title" hidden>
+                <h2 id="layout-title">Представление</h2>
+                <div class="layout-controls" role="group" aria-labelledby="layout-title">
+                  <button type="button" data-layout="rings" aria-pressed="true">Кольца</button>
+                  <button type="button" data-layout="circle" aria-pressed="false">Круг</button>
+                  <button type="button" data-layout="hex" aria-pressed="false">Hex</button>
+                </div>
+                <div class="map-filter" id="map-filter" hidden>
+                  <span id="filter-name"></span>
+                  <button type="button" id="clear-filter">Снять фильтр</button>
+                </div>
               </section>
-              <section class="panel selection-panel" aria-labelledby="selected-name" aria-live="polite">
+              <section class="panel selection-panel" id="selected-node" aria-labelledby="selected-name" aria-live="polite">
                 <span class="selection-orbit" aria-hidden="true">✦</span>
                 <div class="selection-state" id="selected-state"></div>
                 <h2 id="selected-name"></h2>
                 <p id="selected-description"></p>
                 <p class="selection-links"><strong>Связи</strong><span id="selected-links"></span></p>
+              </section>
+              <section class="panel items-panel" aria-labelledby="items-title">
+                <header class="panel-heading"><h2 id="items-title">Элементы сети</h2></header>
+                <ul class="network-items" id="network-items"></ul>
               </section>
             </aside>
           </div>
