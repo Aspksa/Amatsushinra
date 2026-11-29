@@ -16,7 +16,7 @@ function hexPositions(count) {
   return positions;
 }
 
-export function networkLayout(nodes, hub, mode, width, height) {
+export function networkLayout(nodes, hub, mode, width, height, { rotation = 0, sectorSize = 100 } = {}) {
   const centerX = width / 2;
   const centerY = height / 2;
   const size = Math.min(width, height);
@@ -28,7 +28,7 @@ export function networkLayout(nodes, hub, mode, width, height) {
     const heightUnits = 2 * Math.max(...offsets.map(({ y }) => Math.abs(y))) + 2.4;
     const spacing = Math.min(width / widthUnits, height / heightUnits);
     return {
-      radius: spacing * 0.94,
+      radius: spacing * 0.94 * sectorSize / 100,
       points: new Map(ordered.map((node, index) => [node, {
         x: centerX + offsets[index].x * spacing,
         y: centerY + offsets[index].y * spacing,
@@ -42,10 +42,21 @@ export function networkLayout(nodes, hub, mode, width, height) {
       const angle = (index / (ordered.length - 1) - 0.25) * 2 * Math.PI;
       points.set(node, { x: centerX + Math.cos(angle) * width * 0.33, y: centerY + Math.sin(angle) * height * 0.34 });
     }
-    return { radius: Math.min(size * 0.112, 2.1 * size / ordered.length), points };
+    return { radius: Math.min(size * 0.112, 2.1 * size / ordered.length) * sectorSize / 100, points };
   }
 
-  return { radius: 0, points: new Map(nodes.map((node) => [node, { x: node.x * width / 100, y: node.y * height / 100 }])) };
+  const radians = rotation * Math.PI / 180;
+  const sine = Math.sin(radians);
+  const cosine = Math.cos(radians);
+  const points = new Map(nodes.map((node) => {
+    const x = node.x - 50;
+    const y = node.y - 50;
+    return [node, {
+      x: centerX + (x * cosine - y * sine) * width / 100,
+      y: centerY + (x * sine + y * cosine) * height / 100,
+    }];
+  }));
+  return { radius: 0, points };
 }
 
 export function inHexagon(x, y, radius) {

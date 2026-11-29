@@ -1,9 +1,10 @@
 import { mountMapCamera } from './map-camera.js';
+import { mountMapPreferences, palettes, readMapPreferences } from './map-preferences.js';
+import { mountMapSearch } from './map-search.js';
 import { inHexagon, networkLayout } from './network-layout.js';
 
 const states = { online: 'На связи', standby: 'Ожидание', offline: 'Нет связи' };
 const sectorColors = {
-  online: ['#2c6761', '#14292c'],
   standby: ['#82684c', '#242522'],
   offline: ['#79575d', '#242126'],
 };
@@ -50,10 +51,12 @@ export function mountNetwork({ hubId, nodes, links: nodeLinks, items }) {
   document.querySelector('#node-count').textContent = nodes.length;
 
   const camera = mountMapCamera(plot);
+  const preferences = readMapPreferences();
+  let palette = palettes.ocean;
   let selectedNode = hub;
+  let selectedItem = null;
   let previewNode = null;
   let filterNode = null;
-  let layoutMode = 'rings';
   let activeLayout = 'rings';
   let interactive = false;
   let geometry;
@@ -70,14 +73,16 @@ export function mountNetwork({ hubId, nodes, links: nodeLinks, items }) {
     for (let i = 0; i < 145; i++) {
       const x = ((i * 73 % 151) / 151) * width;
       const y = ((i * 107 % 157) / 157) * height;
-      context.fillStyle = i % 7 ? '#1f4445' : '#33796e';
+      context.fillStyle = palette.dust[Number(i % 7 === 0)];
       context.fillRect(x, y, i % 7 ? 1 : 2, 1);
     }
 
     if (activeLayout === 'rings') {
-      drawRings(context, width, height);
+      drawRings(context, width, height, palette);
     } else {
-      for (const [node, center] of points) drawSector(context, center, radius, activeLayout, node.state, isFiltered(node));
+      for (const [node, center] of points) {
+        drawSector(context, center, radius, activeLayout, sectorColors[node.state] ?? palette.sector, isFiltered(node));
+      }
     }
 
     const emphasizedNode = previewNode ?? selectedNode;
@@ -92,7 +97,7 @@ export function mountNetwork({ hubId, nodes, links: nodeLinks, items }) {
       if (isFiltered(first) || isFiltered(second)) return;
       context.beginPath();
       context.lineWidth = emphasized ? 1.7 : 1;
-      context.strokeStyle = emphasized ? '#71d8b9' : '#294948';
+      context.strokeStyle = emphasized ? palette.active : palette.edge;
       context.setLineDash(emphasized || first === hub ? [] : [3, 5]);
       context.moveTo(points.get(first).x, points.get(first).y);
       context.lineTo(points.get(second).x, points.get(second).y);
@@ -106,15 +111,16 @@ export function mountNetwork({ hubId, nodes, links: nodeLinks, items }) {
 
   function arrange() {
     if (!plot.clientWidth || !plot.clientHeight) return;
-    geometry = networkLayout(nodes, hub, activeLayout, plot.clientWidth, plot.clientHeight);
+    geometry = networkLayout(nodes, hub, activeLayout, plot.clientWidth, plot.clientHeight, interactive ? preferences : undefined);
+    const itemRadius = (geometry.radius || 40) * 0.65;
     for (const [node, { marker, mapPoints }] of entries) {
       const center = geometry.points.get(node);
       marker.style.left = `${center.x}px`;
       marker.style.top = `${center.y}px`;
       for (const [index, point] of mapPoints.entries()) {
         const angle = (index + 0.2) * 2 * Math.PI / mapPoints.length;
-        const x = Math.cos(angle) * geometry.radius * 0.65;
-        const y = Math.sin(angle) * geometry.radius * 0.65;
+        const x = Math.cos(angle) * itemRadius;
+        const y = Math.sin(angle) * itemRadius;
         point.style.left = `${center.x + x}px`;
         point.style.top = `${center.y + y}px`;
         point.toggleAttribute('data-label-left', x > 0);
@@ -145,6 +151,7 @@ export function mountNetwork({ hubId, nodes, links: nodeLinks, items }) {
       for (const point of mapPoints) {
         point.hidden = Boolean(isFiltered(node));
         point.toggleAttribute('data-label', !filterNode || node === filterNode);
+        point.toggleAttribute('data-search-match', node === selectedNode && point.dataset.itemName === selectedItem?.name);
       }
     }
     if (geometry && plot.clientWidth) draw();
@@ -176,13 +183,15 @@ export function mountNetwork({ hubId, nodes, links: nodeLinks, items }) {
       const category = document.createElement('span');
       name.textContent = item.name;
       category.textContent = interactive ? item.kind : byId.get(item.nodeId).name;
+      row.toggleAttribute('data-search-match', interactive && selectedItem === item);
       row.append(name, category);
       return row;
     }));
   }
 
-  function select(node) {
+  function select(node, item = null) {
     selectedNode = node;
+    selectedItem = item;
     for (const [entry, { marker, row }] of entries) {
       const selected = String(entry === node);
       if (entry === hub && !interactive) marker.removeAttribute('aria-pressed');
@@ -268,6 +277,7 @@ export function mountNetwork({ hubId, nodes, links: nodeLinks, items }) {
       const point = document.createElement('span');
       point.className = 'sector-item';
       point.dataset.state = node.state;
+      point.dataset.itemName = item.name;
       const label = document.createElement('span');
       label.textContent = item.name;
       point.append(label);
@@ -292,12 +302,36 @@ export function mountNetwork({ hubId, nodes, links: nodeLinks, items }) {
     arrange();
   }
 
+  function applyPreferences() {
+    const theme = interactive ? preferences.theme : 'ocean';
+    palette = palettes[theme];
+    plot.dataset.theme = theme;
+    plot.toggleAttribute('data-hide-labels', interactive && !preferences.labels);
+    setLayout(interactive ? preferences.layout : 'rings');
+  }
+
+  const syncPreferences = mountMapPreferences(layoutPanel, preferences, applyPreferences, () => {
+    preview(null);
+    camera.reset();
+  });
+
+  const clearSearch = mountMapSearch(layoutPanel, byId, items, (node, item) => {
+    preview(null);
+    filterNode = node;
+    select(node, item);
+    const point = geometry?.points.get(node);
+    if (point) camera.focusAt(point.x, point.y);
+    plot.focus({ preventScroll: true });
+    if (narrowScreen.matches) plot.scrollIntoView({ block: 'nearest' });
+  });
+
   for (const button of layoutButtons) {
     button.addEventListener('click', () => {
-      if (layoutMode === button.dataset.layout) return;
-      layoutMode = button.dataset.layout;
+      if (preferences.layout === button.dataset.layout) return;
+      preferences.layout = button.dataset.layout;
       camera.reset();
-      setLayout(layoutMode);
+      syncPreferences();
+      applyPreferences();
     });
   }
 
@@ -354,20 +388,23 @@ export function mountNetwork({ hubId, nodes, links: nodeLinks, items }) {
     detailRail.tabIndex = enabled ? -1 : 0;
     if (enabled && nodesPanel.parentElement !== detailRail) selectedPanel.after(nodesPanel);
     if (!enabled && nodesPanel.parentElement !== commandRail) commandRail.append(nodesPanel);
-    if (!enabled) filterNode = null;
+    if (!enabled) {
+      filterNode = null;
+      clearSearch();
+    }
     placeLayoutPanel();
     describeMap();
     entries.get(hub).marker.setAttribute('aria-label', enabled ? hub.name : `${hub.name} — открыть Segundo Cérebro`);
     camera.setEnabled(enabled);
-    setLayout(enabled ? layoutMode : 'rings');
+    applyPreferences();
     select(selectedNode);
   };
 }
 
-function drawRings(context, width, height) {
+function drawRings(context, width, height, palette) {
   const x = width / 2;
   const y = height / 2;
-  context.strokeStyle = '#193739';
+  context.strokeStyle = palette.grid;
   context.beginPath();
   context.moveTo(x, 0);
   context.lineTo(x, height);
@@ -378,16 +415,15 @@ function drawRings(context, width, height) {
   for (const radius of [0.32, 0.56, 0.87, 1, 1.13]) {
     context.beginPath();
     context.setLineDash(radius === 0.87 ? [] : [2, 5]);
-    context.strokeStyle = radius === 0.87 ? '#2d5251' : '#254345';
+    context.strokeStyle = radius === 0.87 ? palette.ring : palette.rings;
     context.ellipse(x, y, width * 0.34 * radius, height * 0.4 * radius, 0, 0, Math.PI * 2);
     context.stroke();
   }
 }
 
-function drawSector(context, { x, y }, radius, mode, state, faded) {
+function drawSector(context, { x, y }, radius, mode, [outline, surface], faded) {
   context.save();
   context.globalAlpha = faded ? 0.18 : 1;
-  const [outline, surface] = sectorColors[state];
   context.beginPath();
   if (mode === 'circle') {
     context.arc(x, y, radius, 0, Math.PI * 2);

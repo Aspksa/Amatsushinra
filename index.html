@@ -73,6 +73,15 @@
 
             <aside class="detail-rail" id="detail-rail" aria-label="Сведения об орбитальной сети" tabindex="0">
               <section class="panel layout-panel" id="layout-panel" aria-labelledby="layout-title" hidden>
+                <form class="map-search" id="map-search" role="search" aria-label="Поиск по карте">
+                  <label for="map-query">Поиск по карте</label>
+                  <div class="map-search-field">
+                    <input type="search" id="map-query" placeholder="Узел или элемент" autocomplete="off" maxlength="100" aria-keyshortcuts="/" />
+                    <kbd aria-hidden="true">/</kbd>
+                  </div>
+                  <p class="search-feedback" id="map-search-status" role="status"></p>
+                  <ul id="map-search-results" class="search-results" aria-label="Результаты поиска" hidden></ul>
+                </form>
                 <h2 id="layout-title">Представление</h2>
                 <div class="layout-controls" role="group" aria-labelledby="layout-title">
                   <button type="button" data-layout="rings" aria-pressed="true">Кольца</button>
@@ -83,6 +92,27 @@
                   <span id="filter-name"></span>
                   <button type="button" id="clear-filter">Снять фильтр</button>
                 </div>
+                <details class="map-settings" id="map-settings">
+                  <summary>Настройки отображения</summary>
+                  <div class="map-settings-fields">
+                    <label for="map-theme">Палитра</label>
+                    <select id="map-theme">
+                      <option value="ocean">Океан</option>
+                      <option value="iris">Ирис</option>
+                      <option value="amber">Янтарь</option>
+                    </select>
+                    <label class="map-checkbox"><input type="checkbox" id="map-labels" checked />Подписи при приближении</label>
+                    <label for="map-ring-rotation">Поворот колец <output id="map-ring-angle" for="map-ring-rotation">0°</output></label>
+                    <input type="range" id="map-ring-rotation" min="0" max="345" step="15" value="0" />
+                    <label for="map-sector-size">Размер секторов <output id="map-sector-percent" for="map-sector-size">100%</output></label>
+                    <input type="range" id="map-sector-size" min="65" max="105" step="5" value="100" />
+                  </div>
+                  <div class="map-settings-actions">
+                    <button type="button" id="map-recenter">По центру</button>
+                    <button type="button" id="map-save">Сохранить настройки</button>
+                  </div>
+                  <p class="search-feedback" id="map-save-status" role="status"></p>
+                </details>
               </section>
               <section class="panel selection-panel" id="selected-node" aria-labelledby="selected-name" aria-live="polite">
                 <span class="selection-orbit" aria-hidden="true">✦</span>
