@@ -24,6 +24,7 @@ function renderSection() {
   network.hidden = section === 'journal';
   journal.hidden = section !== 'journal';
   network.classList.toggle('map-view', section === 'map');
+  setMapInteractive(section === 'map');
   for (const link of sectionLinks) {
     if (link.dataset.section === section) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
@@ -35,6 +36,6 @@ const chatButton = document.querySelector('#open-chat');
 const openChat = mountLocalChat([avatar, chatButton]);
 chatButton.addEventListener('click', openChat);
 mountFloatingAvatar(avatar, openChat);
-mountNetwork();
+const setMapInteractive = mountNetwork();
 renderSection();
 window.addEventListener('hashchange', renderSection);

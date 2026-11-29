@@ -84,11 +84,14 @@ h1, h2, p { margin: 0; }
   position: relative;
   isolation: isolate;
   height: clamp(410px, 49vw, 560px);
-  overflow: hidden;
+  overflow: clip;
   border-block: 1px solid var(--line);
   background: radial-gradient(ellipse at center, #142b2b 0%, #0a191d 52%, #0a1519 83%);
 }
-.map-view .plot { height: clamp(450px, 64vh, 720px); }
+.map-view .plot { height: clamp(450px, 64vh, 720px); cursor: grab; touch-action: none; user-select: none; }
+.map-view .plot[data-panning], .map-view .plot[data-panning] .orbit-node { cursor: grabbing; }
+.plot:focus-visible { outline-offset: -3px; }
+.orbit-world { position: absolute; inset: 0; }
 .plot canvas, #orbit-nodes { position: absolute; inset: 0; width: 100%; height: 100%; }
 .orbit-node {
   position: absolute;
@@ -96,7 +99,7 @@ h1, h2, p { margin: 0; }
   width: 44px;
   height: 44px;
   place-items: center;
-  transform: translate(-50%, -50%);
+  transform: translate(-50%, -50%) scale(var(--marker-scale, 1));
   padding: 0;
   border: 0;
   border-radius: 50%;
@@ -112,9 +115,16 @@ h1, h2, p { margin: 0; }
 .orbit-label { position: absolute; top: calc(100% - 2px); left: 50%; transform: translateX(-50%); padding: 3px 5px; border-radius: 3px; background: #081517e8; color: #c7d7d4; white-space: nowrap; font: 11px var(--mono); }
 .orbit-center .orbit-label { top: calc(100% + 12px); }
 .orbit-node:hover .orbit-target, .orbit-node[aria-pressed='true'] .orbit-target { background: #1d3a39; }
+.orbit-node[data-connected] .orbit-target { outline: 1px dashed #72c6ae; outline-offset: 3px; }
 .orbit-node[aria-pressed='true'] .orbit-label { color: var(--signal, var(--green)); }
-.map-legend { display: flex; flex-wrap: wrap; gap: 11px 21px; min-height: 49px; align-items: center; padding: 10px 20px; color: var(--muted); font: 11px var(--mono); }
+.map-footer { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px 16px; min-height: 49px; padding: 8px 20px; }
+.map-legend { display: flex; flex-wrap: wrap; gap: 11px 21px; align-items: center; color: var(--muted); font: 11px var(--mono); }
 .map-legend span { display: inline-flex; align-items: center; gap: 7px; }
+.map-controls { display: flex; gap: 4px; font: 12px var(--mono); touch-action: manipulation; }
+.map-controls button { display: grid; min-width: 36px; min-height: 36px; place-items: center; padding: 0 8px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel-raised); color: var(--text); }
+.map-controls #map-reset { min-width: 54px; color: var(--green); }
+.map-controls button:hover { border-color: var(--green); }
+.map-controls button[aria-disabled='true'] { border-color: var(--line); color: var(--muted); cursor: default; }
 
 .detail-rail { display: grid; gap: 15px; }
 .nodes-panel .panel-heading { min-height: 55px; border-bottom: 1px solid var(--line); }
@@ -125,6 +135,8 @@ h1, h2, p { margin: 0; }
 .row-state { color: var(--muted); font: 10px var(--mono); }
 .selection-panel { position: relative; isolation: isolate; min-height: 137px; padding: 21px; overflow: hidden; }
 .selection-state { margin-bottom: 8px; color: var(--signal, var(--green)); font: 11px var(--mono); }
+.selection-panel .selection-links { display: flex; flex-wrap: wrap; gap: 4px 8px; margin-top: 12px; padding-top: 9px; border-top: 1px solid var(--line); }
+.selection-links strong { color: var(--text); }
 .selection-orbit { position: absolute; z-index: -1; top: 12px; right: 16px; display: grid; width: 68px; height: 68px; place-items: center; border: 1px solid #264445; border-radius: 50%; color: #42685f; font-size: 27px; }
 .selection-orbit::after { content: ''; position: absolute; inset: 8px; border: 1px dashed #2a4847; border-radius: 50%; }
 
@@ -204,7 +216,8 @@ h1, h2, p { margin: 0; }
   .panel-heading p { font-size: 11px; }
   .plot, .map-view .plot { height: clamp(265px, 85vw, 440px); }
   .orbit-label { font-size: 10px; }
-  .map-legend { padding-inline: 12px; }
+  .map-footer { padding-inline: 12px; }
+  .map-controls button { min-width: 44px; min-height: 44px; }
   .avatar-layer { inset: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)); }
   .floating-avatar { width: 78px; height: 78px; }
   .avatar-mark { width: 27px; height: 27px; }

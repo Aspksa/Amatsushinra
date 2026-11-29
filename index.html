@@ -39,13 +39,23 @@
             <section class="panel map-panel" aria-labelledby="map-title">
               <header class="panel-heading">
                 <div><h2 id="map-title">Орбитальная сеть</h2><p>Выберите узел, чтобы увидеть его состояние</p></div>
-                <span class="live-mark"><span class="status-dot"></span>Данные демо</span>
+                <div class="map-controls" role="group" aria-label="Масштаб карты" id="map-controls" hidden>
+                  <button type="button" id="map-zoom-out" aria-label="Уменьшить масштаб">−</button>
+                  <button type="button" id="map-reset" aria-label="Сбросить положение и масштаб" title="Сбросить положение и масштаб">100%</button>
+                  <button type="button" id="map-zoom-in" aria-label="Увеличить масштаб">+</button>
+                </div>
               </header>
               <div class="plot" id="network-plot" role="group" aria-label="Узлы орбитальной сети">
-                <canvas id="orbit-canvas" aria-hidden="true"></canvas>
-                <div id="orbit-nodes"></div>
+                <div class="orbit-world" id="orbit-world">
+                  <canvas id="orbit-canvas" aria-hidden="true"></canvas>
+                  <div id="orbit-nodes"></div>
+                </div>
               </div>
-              <footer class="map-legend"><span><i class="status-dot"></i>На связи</span><span><i class="status-dot standby"></i>Ожидание</span><span><i class="status-dot offline"></i>Нет связи</span></footer>
+              <footer class="map-footer">
+                <div class="map-legend"><span><i class="status-dot"></i>На связи</span><span><i class="status-dot standby"></i>Ожидание</span><span><i class="status-dot offline"></i>Нет связи</span></div>
+                <span class="live-mark"><span class="status-dot"></span>Данные демо</span>
+                <span class="sr-only" id="map-help">Перетаскивайте карту или используйте стрелки. Для изменения масштаба используйте колесо мыши, жест двумя пальцами или клавиши плюс и минус. Home сбрасывает вид.</span>
+              </footer>
             </section>
 
             <aside class="detail-rail" aria-label="Сведения об орбитальной сети">
@@ -58,6 +68,7 @@
                 <div class="selection-state" id="selected-state"></div>
                 <h2 id="selected-name"></h2>
                 <p id="selected-description"></p>
+                <p class="selection-links"><strong>Связи</strong><span id="selected-links"></span></p>
               </section>
             </aside>
           </div>
